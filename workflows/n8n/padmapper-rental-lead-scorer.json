@@ -1,0 +1,184 @@
+{
+  "name": "PadMapper Rental Lead Scorer (RapidAPI)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Every 6 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-location",
+              "name": "location",
+              "value": "austin-tx",
+              "type": "string"
+            },
+            {
+              "id": "assign-property-type",
+              "name": "propertyType",
+              "value": "apartments",
+              "type": "string"
+            },
+            {
+              "id": "assign-min-beds",
+              "name": "minBeds",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "assign-min-price",
+              "name": "minPrice",
+              "value": 1400,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-price",
+              "name": "maxPrice",
+              "value": 3200,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-listings",
+              "name": "maxListings",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "assign-min-score",
+              "name": "minLeadScore",
+              "value": 35,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-filters",
+      "name": "Set Search Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://padmapper-rental-scraper.p.rapidapi.com/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-rapidapi-host",
+              "value": "padmapper-rental-scraper.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ locations: [$json.location], propertyType: $json.propertyType, minBeds: $json.minBeds, minPrice: $json.minPrice, maxPrice: $json.maxPrice, maxListings: $json.maxListings, includePhotos: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-rapidapi-call",
+      "name": "Fetch PadMapper Rentals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const filters = $('Set Search Filters').first().json || {};\nconst minScore = Number(filters.minLeadScore ?? 35);\nconst raw = $input.all().flatMap((item) => (Array.isArray(item.json) ? item.json : [item.json]));\nreturn raw\n  .filter((row) => row && row.listing_id && Number(row.lead_score ?? 0) >= minScore)\n  .sort((a, b) => Number(b.lead_score ?? 0) - Number(a.lead_score ?? 0))\n  .map((row) => ({\n    json: {\n      scraped_at: row.scraped_at || new Date().toISOString(),\n      listing_id: row.listing_id,\n      name: row.name || '',\n      address: row.address || '',\n      city: row.city || '',\n      state: row.state || '',\n      neighborhood: row.neighborhood || '',\n      price_min: row.price_min ?? null,\n      price_max: row.price_max ?? null,\n      beds_min: row.beds_min ?? null,\n      beds_max: row.beds_max ?? null,\n      pets_allowed: Array.isArray(row.pets_allowed) ? row.pets_allowed.join(', ') : '',\n      phone: row.phone || '',\n      agent_name: row.agent_name || '',\n      brokerage_name: row.brokerage_name || '',\n      lead_score: row.lead_score ?? 0,\n      url: row.url || ''\n    }\n  }));"
+      },
+      "id": "node-score-and-rank",
+      "name": "Rank Rental Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Search Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Search Filters": {
+      "main": [
+        [
+          {
+            "node": "Fetch PadMapper Rentals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch PadMapper Rentals": {
+      "main": [
+        [
+          {
+            "node": "Rank Rental Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "padmapper"
+    },
+    {
+      "name": "real-estate"
+    },
+    {
+      "name": "rapidapi"
+    }
+  ]
+}

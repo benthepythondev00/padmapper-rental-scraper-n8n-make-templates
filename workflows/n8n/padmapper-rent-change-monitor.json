@@ -1,0 +1,172 @@
+{
+  "name": "PadMapper Rent Change Monitor (RapidAPI)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "node-daily-trigger",
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-location",
+              "name": "location",
+              "value": "austin-tx",
+              "type": "string"
+            },
+            {
+              "id": "assign-property-type",
+              "name": "propertyType",
+              "value": "apartments",
+              "type": "string"
+            },
+            {
+              "id": "assign-monitor-id",
+              "name": "monitorId",
+              "value": "austin-1br-watch",
+              "type": "string"
+            },
+            {
+              "id": "assign-max-price",
+              "name": "maxPrice",
+              "value": 3200,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-listings",
+              "name": "maxListings",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-monitor",
+      "name": "Configure Monitor",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://padmapper-rental-scraper.p.rapidapi.com/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-rapidapi-host",
+              "value": "padmapper-rental-scraper.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ locations: [$json.location], propertyType: $json.propertyType, maxPrice: $json.maxPrice, maxListings: $json.maxListings, onlyChanges: true, monitorId: $json.monitorId, firstRunMode: 'emitAll' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-rapidapi-monitor",
+      "name": "Poll PadMapper Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().flatMap((item) => (Array.isArray(item.json) ? item.json : [item.json]));\nreturn raw\n  .filter((row) => row && row.listing_id)\n  .map((row) => ({\n    json: {\n      change_type: row.change_type || 'new',\n      monitor_id: row.monitor_id || 'austin-1br-watch',\n      detected_at: row.detected_at || row.scraped_at || new Date().toISOString(),\n      listing_id: row.listing_id,\n      name: row.name || '',\n      address: row.address || '',\n      neighborhood: row.neighborhood || '',\n      price_min: row.price_min ?? null,\n      previous_price_min: row.previous_price_min ?? null,\n      price_change_amount: row.price_change_amount ?? null,\n      price_change_percent: row.price_change_percent ?? null,\n      lead_score: row.lead_score ?? 0,\n      phone: row.phone || '',\n      url: row.url || ''\n    }\n  }));"
+      },
+      "id": "node-format-alerts",
+      "name": "Format Rent Change Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Monitor": {
+      "main": [
+        [
+          {
+            "node": "Poll PadMapper Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll PadMapper Monitor": {
+      "main": [
+        [
+          {
+            "node": "Format Rent Change Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "padmapper"
+    },
+    {
+      "name": "rent-monitor"
+    },
+    {
+      "name": "rapidapi"
+    }
+  ]
+}

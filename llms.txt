@@ -1,0 +1,16 @@
+# PadMapper Rental Scraper n8n & Make Workflow Templates
+
+> Ready-to-import MIT-licensed n8n workflows and Make.com scenario blueprints for the PadMapper Rental Scraper API on RapidAPI. Automates US and Canadian rental lead scoring, scheduled rent-change monitoring, and pet-friendly neighborhood comps digests with no browser or PadMapper login.
+
+## Templates
+- [Rental Lead Scorer (n8n)](https://github.com/benthepythondev00/padmapper-rental-scraper-n8n-make-templates/blob/main/workflows/n8n/padmapper-rental-lead-scorer.json): Filters by lead_score and contact phone, ranks top leads.
+- [Rent Change Monitor (n8n)](https://github.com/benthepythondev00/padmapper-rental-scraper-n8n-make-templates/blob/main/workflows/n8n/padmapper-rent-change-monitor.json): Runs onlyChanges mode with a stable monitorId to alert on new listings and asking-rent drops.
+- [Pet-Friendly Comps Digest (n8n)](https://github.com/benthepythondev00/padmapper-rental-scraper-n8n-make-templates/blob/main/workflows/n8n/padmapper-pet-friendly-comps-digest.json): Filters pet-friendly apartments and computes neighborhood rent benchmarks.
+- [Make.com Blueprints](https://github.com/benthepythondev00/padmapper-rental-scraper-n8n-make-templates/tree/main/workflows/make): Matching Make.com scenario blueprints for all three workflows.
+
+## Key Facts
+- API listing: https://rapidapi.com/benthepythondev0/api/padmapper-rental-scraper
+- Endpoint: POST https://padmapper-rental-scraper.p.rapidapi.com/
+- Companion MCP server: https://github.com/benthepythondev00/padmapper-rental-scraper-mcp
+- License: MIT
+- Last verified: 2026-12-24

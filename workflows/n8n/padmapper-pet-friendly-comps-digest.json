@@ -1,0 +1,166 @@
+{
+  "name": "PadMapper Pet-Friendly Rental Comps Digest (RapidAPI)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "node-daily-trigger",
+      "name": "Daily Digest Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-location",
+              "name": "location",
+              "value": "austin-tx",
+              "type": "string"
+            },
+            {
+              "id": "assign-property-type",
+              "name": "propertyType",
+              "value": "apartments",
+              "type": "string"
+            },
+            {
+              "id": "assign-max-price",
+              "name": "maxPrice",
+              "value": 3200,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-listings",
+              "name": "maxListings",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-comps",
+      "name": "Set Comps Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://padmapper-rental-scraper.p.rapidapi.com/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-rapidapi-host",
+              "value": "padmapper-rental-scraper.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ locations: [$json.location], propertyType: $json.propertyType, maxPrice: $json.maxPrice, maxListings: $json.maxListings, includePhotos: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-rapidapi-comps",
+      "name": "Fetch City Comps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().flatMap((item) => (Array.isArray(item.json) ? item.json : [item.json]));\nconst petFriendly = raw.filter((row) => row && row.listing_id && Array.isArray(row.pets_allowed) && row.pets_allowed.length > 0);\nconst priced = petFriendly.map((r) => r.price_min).filter((v) => typeof v === 'number' && Number.isFinite(v)).sort((a, b) => a - b);\nconst medianMinRent = priced.length ? (priced.length % 2 === 1 ? priced[Math.floor(priced.length / 2)] : Math.round((priced[priced.length / 2 - 1] + priced[priced.length / 2]) / 2)) : null;\nreturn petFriendly.map((row) => ({\n  json: {\n    listing_id: row.listing_id,\n    name: row.name || '',\n    neighborhood: row.neighborhood || '',\n    address: row.address || '',\n    price_min: row.price_min ?? null,\n    price_max: row.price_max ?? null,\n    city_median_min_rent: medianMinRent,\n    pets_allowed: row.pets_allowed.join(', '),\n    amenities_count: Array.isArray(row.amenities) ? row.amenities.length : 0,\n    lead_score: row.lead_score ?? 0,\n    phone: row.phone || '',\n    url: row.url || ''\n  }\n}));"
+      },
+      "id": "node-build-digest",
+      "name": "Build Pet-Friendly Comps Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Digest Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Comps Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Comps Filters": {
+      "main": [
+        [
+          {
+            "node": "Fetch City Comps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch City Comps": {
+      "main": [
+        [
+          {
+            "node": "Build Pet-Friendly Comps Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "padmapper"
+    },
+    {
+      "name": "rental-comps"
+    },
+    {
+      "name": "rapidapi"
+    }
+  ]
+}
